@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>校园卫生管理系统</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root { color-scheme: light; }
     * { box-sizing: border-box; }
@@ -13,9 +14,35 @@
       background: #f5f7fb;
       color: #1f2937;
     }
-    .container { max-width: 1100px; margin: 0 auto; padding: 20px; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
     h1 { margin: 0 0 16px; font-size: 28px; }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 20px;
+      border-bottom: 2px solid #e5e7eb;
+      flex-wrap: wrap;
+    }
+    .tab {
+      padding: 10px 20px;
+      cursor: pointer;
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      margin-bottom: -2px;
+      font-size: 14px;
+    }
+    .tab.active {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
     .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    .grid-2 { grid-template-columns: repeat(2, 1fr); }
     .card {
       background: #fff;
       border-radius: 10px;
@@ -33,20 +60,30 @@
       margin-bottom: 16px;
     }
     .panel h2 { margin-top: 0; font-size: 20px; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    input, select, button {
+    .panel h3 { margin-top: 0; font-size: 16px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, button, textarea {
       padding: 8px 10px;
       border-radius: 8px;
       border: 1px solid #d1d5db;
       font-size: 14px;
+      font-family: inherit;
     }
+    textarea { min-height: 60px; resize: vertical; }
     button {
       cursor: pointer;
       background: #2563eb;
       color: #fff;
       border: none;
     }
+    button:hover { background: #1d4ed8; }
     button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    button.success { background: #16a34a; }
+    button.success:hover { background: #15803d; }
+    button.warning { background: #d97706; }
+    button.warning:hover { background: #b45309; }
+    button.small { padding: 4px 8px; font-size: 12px; }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -63,9 +100,70 @@
     }
     th { background: #f9fafb; }
     .status { font-weight: 600; }
+    .status-pending { color: #d97706; }
+    .status-progress { color: #2563eb; }
+    .status-accept { color: #7c3aed; }
+    .status-done { color: #16a34a; }
     .muted { color: #6b7280; font-size: 13px; }
+    .chart-container { position: relative; height: 350px; margin-top: 16px; }
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal.show { display: flex; }
+    .modal-content {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      max-width: 600px;
+      width: 90%;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .modal-header h3 { margin: 0; }
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 24px;
+      color: #6b7280;
+      cursor: pointer;
+      padding: 0;
+    }
+    .form-group { margin-bottom: 12px; }
+    .form-group label { display: block; margin-bottom: 4px; font-size: 13px; color: #6b7280; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; }
+    .issue-images { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .image-box { border: 2px dashed #d1d5db; border-radius: 8px; padding: 16px; text-align: center; min-height: 120px; }
+    .image-box h4 { margin: 0 0 8px; font-size: 14px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-yellow { background: #fef3c7; color: #92400e; }
+    .badge-blue { background: #dbeafe; color: #1e40af; }
+    .badge-purple { background: #ede9fe; color: #5b21b6; }
+    .badge-green { background: #dcfce7; color: #166534; }
+    .badge-red { background: #fee2e2; color: #991b1b; }
     @media (max-width: 900px) {
       .grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-3, .grid-2 { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -73,71 +171,251 @@
 <div class="container">
   <h1>校园卫生管理系统</h1>
 
-  <div class="grid">
-    <div class="card"><div class="label">卫生区域总数</div><div id="totalAreas" class="value">0</div></div>
-    <div class="card"><div class="label">检查记录总数</div><div id="totalRecords" class="value">0</div></div>
-    <div class="card"><div class="label">高分区域 (>=90)</div><div id="highScore" class="value">0</div></div>
-    <div class="card"><div class="label">待整改区域</div><div id="pendingRectify" class="value">0</div></div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('dashboard')">概览</button>
+    <button class="tab" onclick="switchTab('areas')">区域管理</button>
+    <button class="tab" onclick="switchTab('issues')">整改闭环</button>
+    <button class="tab" onclick="switchTab('scores')">评分体系</button>
+    <button class="tab" onclick="switchTab('stats')">统计报表</button>
   </div>
 
-  <div class="panel">
-    <h2>新增卫生区域</h2>
-    <div class="row">
-      <input id="areaName" placeholder="区域名称，例如：教学楼B二层走廊" />
-      <input id="building" placeholder="所属建筑，例如：教学楼B" />
-      <select id="areaStatus" aria-label="区域状态">
-        <option value="待检查">待检查</option>
-        <option value="良好">良好</option>
-        <option value="优秀">优秀</option>
-        <option value="待整改">待整改</option>
-      </select>
-      <input id="areaScore" type="number" placeholder="卫生分数" min="0" max="100" />
-      <button onclick="addArea()">新增区域</button>
+  <div id="tab-dashboard" class="tab-content active">
+    <div class="grid">
+      <div class="card"><div class="label">卫生区域总数</div><div id="totalAreas" class="value">0</div></div>
+      <div class="card"><div class="label">检查记录总数</div><div id="totalRecords" class="value">0</div></div>
+      <div class="card"><div class="label">高分区域 (>=90)</div><div id="highScore" class="value">0</div></div>
+      <div class="card"><div class="label">待整改问题</div><div id="pendingIssues" class="value">0</div></div>
+    </div>
+    <div class="grid grid-3">
+      <div class="card">
+        <div class="label">待指派</div>
+        <div id="statPendingAssign" class="value" style="color:#d97706">0</div>
+      </div>
+      <div class="card">
+        <div class="label">整改中</div>
+        <div id="statPendingRectify" class="value" style="color:#2563eb">0</div>
+      </div>
+      <div class="card">
+        <div class="label">已通过</div>
+        <div id="statPassed" class="value" style="color:#16a34a">0</div>
+      </div>
     </div>
   </div>
 
-  <div class="panel">
-    <h2>卫生区域列表</h2>
-    <div class="muted">支持删除区域；删除后关联检查记录也会一起删除。</div>
-    <table>
-      <thead>
-      <tr>
-        <th>ID</th><th>区域名称</th><th>建筑</th><th>状态</th><th>分数</th><th>最近检查日期</th><th>操作</th>
-      </tr>
-      </thead>
-      <tbody id="areasBody"></tbody>
-    </table>
-  </div>
+  <div id="tab-areas" class="tab-content">
+    <div class="panel">
+      <h2>新增卫生区域</h2>
+      <div class="row">
+        <input id="areaName" placeholder="区域名称，例如：教学楼B二层走廊" />
+        <input id="building" placeholder="所属建筑，例如：教学楼B" />
+        <select id="areaType" aria-label="区域类型">
+          <option value="教室">教室</option>
+          <option value="宿舍">宿舍</option>
+          <option value="食堂">食堂</option>
+        </select>
+        <input id="className" placeholder="所属班级（可选）" />
+        <select id="areaStatus" aria-label="区域状态">
+          <option value="待检查">待检查</option>
+          <option value="良好">良好</option>
+          <option value="优秀">优秀</option>
+          <option value="待整改">待整改</option>
+        </select>
+        <input id="areaScore" type="number" placeholder="卫生分数" min="0" max="100" />
+        <button onclick="addArea()">新增区域</button>
+      </div>
+    </div>
 
-  <div class="panel">
-    <h2>新增检查记录</h2>
-    <div class="row">
-      <select id="recordAreaId" aria-label="检查记录区域"></select>
-      <input id="inspector" placeholder="检查人" />
-      <input id="issue" placeholder="问题描述（可选）" />
-      <input id="recordScore" type="number" placeholder="本次分数" min="0" max="100" />
-      <select id="rectified" aria-label="整改状态">
-        <option value="false">未整改</option>
-        <option value="true">已整改</option>
-      </select>
-      <button onclick="addRecord()">新增记录</button>
+    <div class="panel">
+      <h2>卫生区域列表</h2>
+      <div class="muted">支持删除区域；删除后关联检查记录也会一起删除。</div>
+      <table>
+        <thead>
+        <tr>
+          <th>ID</th><th>区域名称</th><th>建筑</th><th>类型</th><th>班级</th><th>状态</th><th>分数</th><th>最近检查</th><th>操作</th>
+        </tr>
+        </thead>
+        <tbody id="areasBody"></tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2>新增检查记录</h2>
+      <div class="row">
+        <select id="recordAreaId" aria-label="检查记录区域"></select>
+        <input id="inspector" placeholder="检查人" />
+        <input id="issue" placeholder="问题描述（可选）" />
+        <input id="recordScore" type="number" placeholder="本次分数" min="0" max="100" />
+        <select id="rectified" aria-label="整改状态">
+          <option value="false">未整改</option>
+          <option value="true">已整改</option>
+        </select>
+        <button onclick="addRecord()">新增记录</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>检查记录</h2>
+      <table>
+        <thead>
+        <tr>
+          <th>ID</th><th>区域ID</th><th>检查人</th><th>日期</th><th>问题</th><th>分数</th><th>整改状态</th>
+        </tr>
+        </thead>
+        <tbody id="recordsBody"></tbody>
+      </table>
     </div>
   </div>
 
-  <div class="panel">
-    <h2>检查记录</h2>
-    <table>
-      <thead>
-      <tr>
-        <th>ID</th><th>区域ID</th><th>检查人</th><th>日期</th><th>问题</th><th>分数</th><th>整改状态</th>
-      </tr>
-      </thead>
-      <tbody id="recordsBody"></tbody>
-    </table>
+  <div id="tab-issues" class="tab-content">
+    <div class="panel">
+      <h2>新增问题</h2>
+      <div class="row">
+        <select id="issueAreaId" aria-label="问题区域"></select>
+        <input id="issueCreator" placeholder="创建人" />
+        <input id="issueDescription" placeholder="问题描述" />
+        <input id="issueResponsible" placeholder="责任人（可选）" />
+        <input id="issueDeadline" type="date" />
+        <button onclick="createIssue()">创建问题</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>问题列表</h2>
+      <div class="row" style="margin-bottom:12px">
+        <label style="font-size:13px;color:#6b7280">状态筛选：</label>
+        <select id="issueStatusFilter" onchange="loadIssues()">
+          <option value="">全部</option>
+          <option value="待指派">待指派</option>
+          <option value="待整改">待整改</option>
+          <option value="整改中">整改中</option>
+          <option value="待验收">待验收</option>
+          <option value="已通过">已通过</option>
+        </select>
+      </div>
+      <table>
+        <thead>
+        <tr>
+          <th>ID</th><th>区域</th><th>问题描述</th><th>创建人</th><th>责任人</th><th>截止日期</th><th>状态</th><th>操作</th>
+        </tr>
+        </thead>
+        <tbody id="issuesBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-scores" class="tab-content">
+    <div class="panel">
+      <h2>评分项配置</h2>
+      <div class="row" style="margin-bottom:16px">
+        <label style="font-size:13px;color:#6b7280">区域类型：</label>
+        <select id="scoreItemTypeFilter" onchange="loadScoreItems()">
+          <option value="">全部</option>
+          <option value="教室">教室</option>
+          <option value="宿舍">宿舍</option>
+          <option value="食堂">食堂</option>
+        </select>
+      </div>
+
+      <div class="grid grid-2">
+        <div>
+          <h3>新增评分项</h3>
+          <div class="form-group">
+            <label>区域类型</label>
+            <select id="newScoreItemType">
+              <option value="教室">教室</option>
+              <option value="宿舍">宿舍</option>
+              <option value="食堂">食堂</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>评分项名称</label>
+            <input id="newScoreItemName" placeholder="例如：地面卫生" />
+          </div>
+          <div class="form-group">
+            <label>满分</label>
+            <input id="newScoreItemMaxScore" type="number" min="1" placeholder="例如：25" />
+          </div>
+          <div class="form-group">
+            <label>权重（小数，如0.25）</label>
+            <input id="newScoreItemWeight" type="number" step="0.01" min="0" placeholder="例如：0.25" />
+          </div>
+          <button onclick="addScoreItem()">新增评分项</button>
+        </div>
+        <div>
+          <h3>评分项列表</h3>
+          <table>
+            <thead>
+            <tr><th>类型</th><th>名称</th><th>满分</th><th>权重</th><th>操作</th></tr>
+            </thead>
+            <tbody id="scoreItemsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>扣分明细</h2>
+      <div class="row">
+        <select id="deductionRecordId" aria-label="检查记录"></select>
+        <select id="deductionScoreItemId" aria-label="评分项"></select>
+        <input id="deductionScore" type="number" min="0" placeholder="扣分分数" />
+        <input id="deductionReason" placeholder="扣分原因" />
+        <button onclick="addDeduction()">添加扣分明细</button>
+      </div>
+      <table style="margin-top:16px">
+        <thead>
+        <tr><th>记录ID</th><th>评分项</th><th>扣分</th><th>原因</th><th>操作</th></tr>
+        </thead>
+        <tbody id="deductionsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="tab-stats" class="tab-content">
+    <div class="grid grid-3">
+      <div class="panel">
+        <h2>按楼栋统计</h2>
+        <div class="chart-container"><canvas id="buildingChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <h2>按班级统计</h2>
+        <div class="chart-container"><canvas id="classChart"></canvas></div>
+      </div>
+      <div class="panel">
+        <h2>问题状态分布</h2>
+        <div class="chart-container"><canvas id="issueChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>时间趋势图</h2>
+      <div class="row" style="margin-bottom:12px">
+        <label style="font-size:13px;color:#6b7280">日期范围：</label>
+        <input id="statsStartDate" type="date" />
+        <input id="statsEndDate" type="date" />
+        <button onclick="loadTimeChart()">查询</button>
+      </div>
+      <div class="chart-container" style="height:400px"><canvas id="timeChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div id="issueModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="issueModalTitle">问题详情</h3>
+      <button class="modal-close" onclick="closeIssueModal()">&times;</button>
+    </div>
+    <div id="issueModalBody"></div>
   </div>
 </div>
 
 <script>
+  let currentAreas = [];
+  let currentIssues = [];
+  let currentScoreItems = [];
+  let buildingChart = null, classChart = null, issueChart = null, timeChart = null;
+
   async function request(url, options = {}) {
     const res = await fetch(url, options);
     if (!res.ok) {
@@ -151,34 +429,78 @@
     return new URLSearchParams(data).toString();
   }
 
+  function switchTab(tabName) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    document.querySelector(`.tab[onclick="switchTab('${tabName}')"]`).classList.add('active');
+    document.getElementById('tab-' + tabName).classList.add('active');
+    
+    if (tabName === 'stats') {
+      setTimeout(loadAllCharts, 100);
+    }
+    if (tabName === 'issues') {
+      loadIssues();
+      refreshAreaSelect('issueAreaId');
+    }
+    if (tabName === 'scores') {
+      loadScoreItems();
+      loadDeductions();
+      refreshAreaSelect('deductionRecordId');
+    }
+  }
+
   async function loadSummary() {
-    const s = await request("/api/summary");
-    document.getElementById("totalAreas").textContent = s.totalAreas;
-    document.getElementById("totalRecords").textContent = s.totalRecords;
-    document.getElementById("highScore").textContent = s.highScore;
-    document.getElementById("pendingRectify").textContent = s.pendingRectify;
+    try {
+      const s = await request("/api/summary");
+      document.getElementById("totalAreas").textContent = s.totalAreas;
+      document.getElementById("totalRecords").textContent = s.totalRecords;
+      document.getElementById("highScore").textContent = s.highScore;
+      document.getElementById("pendingIssues").textContent = s.pendingIssues;
+    } catch (e) {
+      console.error(e);
+    }
+    try {
+      const is = await request("/api/stats/issue-summary");
+      document.getElementById("statPendingAssign").textContent = is.pendingAssign;
+      document.getElementById("statPendingRectify").textContent = is.pendingRectify + is.inProgress;
+      document.getElementById("statPassed").textContent = is.passed;
+    } catch (e) {
+      console.error(e);
+    }
   }
 
   async function loadAreas() {
-    const areas = await request("/api/areas");
-    const body = document.getElementById("areasBody");
-    const select = document.getElementById("recordAreaId");
-    body.innerHTML = "";
+    try {
+      currentAreas = await request("/api/areas");
+      const body = document.getElementById("areasBody");
+      body.innerHTML = "";
+      for (const a of currentAreas) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${a.id}</td>
+          <td>${a.name}</td>
+          <td>${a.building}</td>
+          <td><span class="badge ${getTypeBadgeClass(a.areaType)}">${a.areaType}</span></td>
+          <td>${a.className || "-"}</td>
+          <td class="status ${getStatusClass(a.status)}">${a.status}</td>
+          <td>${a.cleanScore}</td>
+          <td>${a.lastCheckDate}</td>
+          <td><button class="danger small" onclick="deleteArea(${a.id})">删除</button></td>
+        `;
+        body.appendChild(tr);
+      }
+      refreshAreaSelect('recordAreaId');
+      refreshAreaSelect('issueAreaId');
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function refreshAreaSelect(selectId) {
+    const select = document.getElementById(selectId);
+    if (!select) return;
     select.innerHTML = "";
-
-    for (const a of areas) {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td>${a.id}</td>
-        <td>${a.name}</td>
-        <td>${a.building}</td>
-        <td class="status">${a.status}</td>
-        <td>${a.cleanScore}</td>
-        <td>${a.lastCheckDate}</td>
-        <td><button class="danger" onclick="deleteArea(${a.id})">删除</button></td>
-      `;
-      body.appendChild(tr);
-
+    for (const a of currentAreas) {
       const opt = document.createElement("option");
       opt.value = a.id;
       opt.textContent = `${a.id} - ${a.name}`;
@@ -186,22 +508,141 @@
     }
   }
 
+  function getStatusClass(status) {
+    switch (status) {
+      case '待指派': return 'status-pending';
+      case '待整改': case '整改中': return 'status-progress';
+      case '待验收': return 'status-accept';
+      case '已通过': case '优秀': case '良好': return 'status-done';
+      default: return '';
+    }
+  }
+
+  function getTypeBadgeClass(type) {
+    switch (type) {
+      case '教室': return 'badge-blue';
+      case '宿舍': return 'badge-purple';
+      case '食堂': return 'badge-yellow';
+      default: return 'badge-green';
+    }
+  }
+
   async function loadRecords() {
-    const records = await request("/api/records");
-    const body = document.getElementById("recordsBody");
-    body.innerHTML = "";
-    for (const r of records) {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td>${r.id}</td>
-        <td>${r.areaId}</td>
-        <td>${r.inspector}</td>
-        <td>${r.date}</td>
-        <td>${r.issue || "-"}</td>
-        <td>${r.cleanScore}</td>
-        <td>${r.rectified ? "已整改" : "未整改"}</td>
-      `;
-      body.appendChild(tr);
+    try {
+      const records = await request("/api/records");
+      const body = document.getElementById("recordsBody");
+      body.innerHTML = "";
+      for (const r of records) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${r.id}</td>
+          <td>${r.areaId}</td>
+          <td>${r.inspector}</td>
+          <td>${r.date}</td>
+          <td>${r.issue || "-"}</td>
+          <td>${r.cleanScore}</td>
+          <td>${r.rectified ? "已整改" : "未整改"}</td>
+        `;
+        body.appendChild(tr);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function loadIssues() {
+    try {
+      currentIssues = await request("/api/issues");
+      const filter = document.getElementById("issueStatusFilter").value;
+      const body = document.getElementById("issuesBody");
+      body.innerHTML = "";
+      
+      const filtered = filter ? currentIssues.filter(i => i.status === filter) : currentIssues;
+      for (const issue of filtered) {
+        const area = currentAreas.find(a => a.id === issue.areaId);
+        const tr = document.createElement("tr");
+        const badgeClass = issue.status === '已通过' ? 'badge-green' :
+                           issue.status === '待验收' ? 'badge-purple' :
+                           issue.status === '待整改' || issue.status === '整改中' ? 'badge-blue' :
+                           'badge-yellow';
+        tr.innerHTML = `
+          <td>${issue.id}</td>
+          <td>${area ? area.name : issue.areaId}</td>
+          <td>${issue.description}</td>
+          <td>${issue.creator}</td>
+          <td>${issue.responsible || "-"}</td>
+          <td>${issue.deadline || "-"}</td>
+          <td><span class="badge ${badgeClass}">${issue.status}</span></td>
+          <td>
+            <button class="small" onclick="viewIssue(${issue.id})">详情</button>
+            ${issue.status === '待指派' ? `<button class="warning small" onclick="assignIssue(${issue.id})">指派</button>` : ''}
+            ${issue.status === '待整改' || issue.status === '整改中' ? `<button class="warning small" onclick="uploadIssueImages(${issue.id})">上传图片</button>` : ''}
+            ${issue.status === '待验收' ? `<button class="success small" onclick="acceptIssue(${issue.id})">验收</button>` : ''}
+            <button class="danger small" onclick="deleteIssue(${issue.id})">删除</button>
+          </td>
+        `;
+        body.appendChild(tr);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function loadScoreItems() {
+    try {
+      const filter = document.getElementById("scoreItemTypeFilter").value;
+      const url = filter ? `/api/score-items?areaType=${encodeURIComponent(filter)}` : "/api/score-items";
+      currentScoreItems = await request(url);
+      const body = document.getElementById("scoreItemsBody");
+      body.innerHTML = "";
+      for (const s of currentScoreItems) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><span class="badge ${getTypeBadgeClass(s.areaType)}">${s.areaType}</span></td>
+          <td>${s.name}</td>
+          <td>${s.maxScore}</td>
+          <td>${s.weight}</td>
+          <td><button class="danger small" onclick="deleteScoreItem(${s.id})">删除</button></td>
+        `;
+        body.appendChild(tr);
+      }
+      refreshScoreItemSelect();
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function refreshScoreItemSelect() {
+    const select = document.getElementById("deductionScoreItemId");
+    if (!select) return;
+    select.innerHTML = "";
+    for (const s of currentScoreItems) {
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = `${s.areaType} - ${s.name} (${s.maxScore}分)`;
+      select.appendChild(opt);
+    }
+  }
+
+  async function loadDeductions() {
+    try {
+      const deductions = await request("/api/deductions");
+      const body = document.getElementById("deductionsBody");
+      body.innerHTML = "";
+      for (const d of deductions) {
+        const scoreItem = currentScoreItems.find(s => s.id === d.scoreItemId);
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${d.recordId}</td>
+          <td>${scoreItem ? scoreItem.name : d.scoreItemId}</td>
+          <td><span class="badge badge-red">-${d.deductedScore}</span></td>
+          <td>${d.reason || "-"}</td>
+          <td><button class="danger small" onclick="deleteDeduction(${d.id})">删除</button></td>
+        `;
+        body.appendChild(tr);
+      }
+    } catch (e) {
+      console.error(e);
     }
   }
 
@@ -209,6 +650,8 @@
     const name = document.getElementById("areaName").value.trim();
     const building = document.getElementById("building").value.trim();
     const status = document.getElementById("areaStatus").value;
+    const areaType = document.getElementById("areaType").value;
+    const className = document.getElementById("className").value.trim();
     const score = document.getElementById("areaScore").value || "0";
     if (!name || !building) {
       alert("区域名称和所属建筑不能为空");
@@ -217,11 +660,12 @@
     await request("/api/areas", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: encodeForm({ name, building, status, score })
+      body: encodeForm({ name, building, status, score, areaType, className })
     });
     document.getElementById("areaName").value = "";
     document.getElementById("building").value = "";
     document.getElementById("areaScore").value = "";
+    document.getElementById("className").value = "";
     await refresh();
   }
 
@@ -252,6 +696,497 @@
     await refresh();
   }
 
+  async function createIssue() {
+    const areaId = document.getElementById("issueAreaId").value;
+    const creator = document.getElementById("issueCreator").value.trim();
+    const description = document.getElementById("issueDescription").value.trim();
+    const responsible = document.getElementById("issueResponsible").value.trim();
+    const deadline = document.getElementById("issueDeadline").value;
+    
+    if (!areaId || !creator || !description) {
+      alert("请选择区域并填写创建人和问题描述");
+      return;
+    }
+    
+    const data = { areaId, creator, description };
+    if (responsible) data.responsible = responsible;
+    if (deadline) data.deadline = deadline;
+    
+    await request("/api/issues", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: encodeForm(data)
+    });
+    
+    document.getElementById("issueCreator").value = "";
+    document.getElementById("issueDescription").value = "";
+    document.getElementById("issueResponsible").value = "";
+    document.getElementById("issueDeadline").value = "";
+    await loadIssues();
+    await loadSummary();
+  }
+
+  function viewIssue(id) {
+    const issue = currentIssues.find(i => i.id === id);
+    if (!issue) return;
+    const area = currentAreas.find(a => a.id === issue.areaId);
+    
+    const badgeClass = issue.status === '已通过' ? 'badge-green' :
+                       issue.status === '待验收' ? 'badge-purple' :
+                       issue.status === '待整改' || issue.status === '整改中' ? 'badge-blue' :
+                       'badge-yellow';
+    
+    document.getElementById("issueModalTitle").textContent = "问题详情";
+    document.getElementById("issueModalBody").innerHTML = `
+      <div class="form-group">
+        <label>问题ID</label>
+        <div>${issue.id}</div>
+      </div>
+      <div class="form-group">
+        <label>所属区域</label>
+        <div>${area ? area.name : issue.areaId}</div>
+      </div>
+      <div class="form-group">
+        <label>问题描述</label>
+        <div>${issue.description}</div>
+      </div>
+      <div class="form-group">
+        <label>创建人</label>
+        <div>${issue.creator}</div>
+      </div>
+      <div class="form-group">
+        <label>责任人</label>
+        <div>${issue.responsible || "-"}</div>
+      </div>
+      <div class="form-group">
+        <label>截止日期</label>
+        <div>${issue.deadline || "-"}</div>
+      </div>
+      <div class="form-group">
+        <label>状态</label>
+        <div><span class="badge ${badgeClass}">${issue.status}</span></div>
+      </div>
+      <div class="form-group">
+        <label>创建时间</label>
+        <div>${issue.createdAt}</div>
+      </div>
+      ${issue.acceptedAt ? `<div class="form-group"><label>验收时间</label><div>${issue.acceptedAt}</div></div>` : ''}
+      ${issue.acceptComment ? `<div class="form-group"><label>验收意见</label><div>${issue.acceptComment}</div></div>` : ''}
+      
+      <div class="issue-images">
+        <div class="image-box">
+          <h4>整改前图片</h4>
+          ${issue.beforeImages ? `<div class="muted">${issue.beforeImages}</div>` : '<div class="muted">暂无图片</div>'}
+        </div>
+        <div class="image-box">
+          <h4>整改后图片</h4>
+          ${issue.afterImages ? `<div class="muted">${issue.afterImages}</div>` : '<div class="muted">暂无图片</div>'}
+        </div>
+      </div>
+    `;
+    document.getElementById("issueModal").classList.add("show");
+  }
+
+  function assignIssue(id) {
+    const issue = currentIssues.find(i => i.id === id);
+    if (!issue) return;
+    
+    document.getElementById("issueModalTitle").textContent = "指派责任人";
+    document.getElementById("issueModalBody").innerHTML = `
+      <div class="form-group">
+        <label>问题描述</label>
+        <div>${issue.description}</div>
+      </div>
+      <div class="form-group">
+        <label>责任人</label>
+        <input id="assignResponsible" placeholder="请输入责任人姓名" />
+      </div>
+      <div class="form-group">
+        <label>截止日期</label>
+        <input id="assignDeadline" type="date" value="${issue.deadline || ''}" />
+      </div>
+      <div class="row">
+        <button onclick="submitAssign(${id})">确认指派</button>
+        <button class="modal-close" onclick="closeIssueModal()">取消</button>
+      </div>
+    `;
+    document.getElementById("issueModal").classList.add("show");
+  }
+
+  async function submitAssign(id) {
+    const responsible = document.getElementById("assignResponsible").value.trim();
+    const deadline = document.getElementById("assignDeadline").value;
+    if (!responsible) {
+      alert("请输入责任人");
+      return;
+    }
+    await request("/api/issues/assign", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: encodeForm({ id, responsible, deadline })
+    });
+    closeIssueModal();
+    await loadIssues();
+    await loadSummary();
+  }
+
+  function uploadIssueImages(id) {
+    const issue = currentIssues.find(i => i.id === id);
+    if (!issue) return;
+    
+    document.getElementById("issueModalTitle").textContent = "上传整改图片";
+    document.getElementById("issueModalBody").innerHTML = `
+      <div class="form-group">
+        <label>问题描述</label>
+        <div>${issue.description}</div>
+      </div>
+      <div class="form-group">
+        <label>整改前图片（图片URL，多个用逗号分隔）</label>
+        <textarea id="uploadBeforeImages" placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg">${issue.beforeImages || ''}</textarea>
+      </div>
+      <div class="form-group">
+        <label>整改后图片（图片URL，多个用逗号分隔）</label>
+        <textarea id="uploadAfterImages" placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg">${issue.afterImages || ''}</textarea>
+      </div>
+      <div class="row">
+        <button onclick="submitImages(${id})">提交</button>
+        <button class="modal-close" onclick="closeIssueModal()">取消</button>
+      </div>
+    `;
+    document.getElementById("issueModal").classList.add("show");
+  }
+
+  async function submitImages(id) {
+    const beforeImages = document.getElementById("uploadBeforeImages").value.trim();
+    const afterImages = document.getElementById("uploadAfterImages").value.trim();
+    
+    await request("/api/issues/update-images", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: encodeForm({ id, beforeImages, afterImages })
+    });
+    closeIssueModal();
+    await loadIssues();
+  }
+
+  function acceptIssue(id) {
+    const issue = currentIssues.find(i => i.id === id);
+    if (!issue) return;
+    
+    document.getElementById("issueModalTitle").textContent = "验收问题";
+    document.getElementById("issueModalBody").innerHTML = `
+      <div class="form-group">
+        <label>问题描述</label>
+        <div>${issue.description}</div>
+      </div>
+      <div class="form-group">
+        <label>验收结果</label>
+        <select id="acceptResult">
+          <option value="true">验收通过</option>
+          <option value="false">退回整改</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>验收意见</label>
+        <textarea id="acceptComment" placeholder="请输入验收意见（可选）"></textarea>
+      </div>
+      <div class="row">
+        <button onclick="submitAccept(${id})">确认</button>
+        <button class="modal-close" onclick="closeIssueModal()">取消</button>
+      </div>
+    `;
+    document.getElementById("issueModal").classList.add("show");
+  }
+
+  async function submitAccept(id) {
+    const passed = document.getElementById("acceptResult").value;
+    const comment = document.getElementById("acceptComment").value.trim();
+    
+    await request("/api/issues/accept", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: encodeForm({ id, passed, comment })
+    });
+    closeIssueModal();
+    await loadIssues();
+    await loadSummary();
+    await loadAreas();
+  }
+
+  async function deleteIssue(id) {
+    if (!confirm("确认删除该问题吗？")) return;
+    await request(`/api/issues?id=${id}`, { method: "DELETE" });
+    await loadIssues();
+    await loadSummary();
+  }
+
+  function closeIssueModal() {
+    document.getElementById("issueModal").classList.remove("show");
+  }
+
+  async function addScoreItem() {
+    const areaType = document.getElementById("newScoreItemType").value;
+    const name = document.getElementById("newScoreItemName").value.trim();
+    const maxScore = document.getElementById("newScoreItemMaxScore").value;
+    const weight = document.getElementById("newScoreItemWeight").value;
+    
+    if (!name || !maxScore) {
+      alert("请输入评分项名称和满分");
+      return;
+    }
+    
+    await request("/api/score-items", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: encodeForm({ areaType, name, maxScore, weight })
+    });
+    
+    document.getElementById("newScoreItemName").value = "";
+    document.getElementById("newScoreItemMaxScore").value = "";
+    document.getElementById("newScoreItemWeight").value = "";
+    await loadScoreItems();
+  }
+
+  async function deleteScoreItem(id) {
+    if (!confirm("确认删除该评分项吗？")) return;
+    await request(`/api/score-items?id=${id}`, { method: "DELETE" });
+    await loadScoreItems();
+  }
+
+  async function addDeduction() {
+    const recordId = document.getElementById("deductionRecordId").value;
+    const scoreItemId = document.getElementById("deductionScoreItemId").value;
+    const deductedScore = document.getElementById("deductionScore").value;
+    const reason = document.getElementById("deductionReason").value.trim();
+    
+    if (!recordId || !scoreItemId || !deductedScore) {
+      alert("请选择检查记录、评分项并输入扣分分数");
+      return;
+    }
+    
+    await request("/api/deductions", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: encodeForm({ recordId, scoreItemId, deductedScore, reason })
+    });
+    
+    document.getElementById("deductionScore").value = "";
+    document.getElementById("deductionReason").value = "";
+    await loadDeductions();
+  }
+
+  async function deleteDeduction(id) {
+    if (!confirm("确认删除该扣分明细吗？")) return;
+    await request(`/api/deductions?id=${id}`, { method: "DELETE" });
+    await loadDeductions();
+  }
+
+  async function loadAllCharts() {
+    await loadBuildingChart();
+    await loadClassChart();
+    await loadIssueChart();
+    await loadTimeChart();
+  }
+
+  async function loadBuildingChart() {
+    try {
+      const data = await request("/api/stats/by-building");
+      const ctx = document.getElementById("buildingChart").getContext("2d");
+      
+      if (buildingChart) buildingChart.destroy();
+      
+      buildingChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: data.map(d => d.building),
+          datasets: [
+            {
+              label: "平均分",
+              data: data.map(d => parseFloat(d.avgScore)),
+              backgroundColor: "rgba(37, 99, 235, 0.7)",
+              yAxisID: 'y'
+            },
+            {
+              label: "区域数量",
+              data: data.map(d => d.totalAreas),
+              backgroundColor: "rgba(16, 185, 129, 0.7)",
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 100,
+              position: 'left'
+            },
+            y1: {
+              beginAtZero: true,
+              position: 'right',
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function loadClassChart() {
+    try {
+      const data = await request("/api/stats/by-class");
+      const ctx = document.getElementById("classChart").getContext("2d");
+      
+      if (classChart) classChart.destroy();
+      
+      if (data.length === 0) {
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        return;
+      }
+      
+      classChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels: data.map(d => d.className),
+          datasets: [
+            {
+              label: "平均分",
+              data: data.map(d => parseFloat(d.avgScore)),
+              backgroundColor: "rgba(139, 92, 246, 0.7)"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          scales: {
+            x: { beginAtZero: true, max: 100 }
+          }
+        }
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function loadIssueChart() {
+    try {
+      const data = await request("/api/stats/issue-summary");
+      const ctx = document.getElementById("issueChart").getContext("2d");
+      
+      if (issueChart) issueChart.destroy();
+      
+      issueChart = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: ["待指派", "待整改/整改中", "待验收", "已通过"],
+          datasets: [{
+            data: [data.pendingAssign, data.pendingRectify + data.inProgress, data.pendingAccept, data.passed],
+            backgroundColor: [
+              "rgba(217, 119, 6, 0.7)",
+              "rgba(37, 99, 235, 0.7)",
+              "rgba(124, 58, 237, 0.7)",
+              "rgba(16, 185, 129, 0.7)"
+            ]
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom' }
+          }
+        }
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  async function loadTimeChart() {
+    try {
+      const startInput = document.getElementById("statsStartDate");
+      const endInput = document.getElementById("statsEndDate");
+      
+      let startDate, endDate;
+      if (startInput && startInput.value) {
+        startDate = startInput.value;
+      } else {
+        const date = new Date();
+        date.setDate(date.getDate() - 30);
+        startDate = date.toISOString().split('T')[0];
+      }
+      if (endInput && endInput.value) {
+        endDate = endInput.value;
+      } else {
+        endDate = new Date().toISOString().split('T')[0];
+      }
+      
+      const data = await request(`/api/stats/by-date?startDate=${startDate}&endDate=${endDate}`);
+      const ctx = document.getElementById("timeChart").getContext("2d");
+      
+      if (timeChart) timeChart.destroy();
+      
+      if (data.length === 0) {
+        ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        return;
+      }
+      
+      timeChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: data.map(d => d.date),
+          datasets: [
+            {
+              label: "平均分数",
+              data: data.map(d => parseFloat(d.avgScore)),
+              borderColor: "rgba(37, 99, 235, 1)",
+              backgroundColor: "rgba(37, 99, 235, 0.1)",
+              fill: true,
+              tension: 0.4,
+              yAxisID: 'y'
+            },
+            {
+              label: "检查次数",
+              data: data.map(d => d.totalRecords),
+              borderColor: "rgba(16, 185, 129, 1)",
+              backgroundColor: "rgba(16, 185, 129, 0.1)",
+              fill: false,
+              tension: 0.4,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 100,
+              position: 'left',
+              title: { display: true, text: '分数' }
+            },
+            y1: {
+              beginAtZero: true,
+              position: 'right',
+              title: { display: true, text: '次数' },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
   async function refresh() {
     await Promise.all([loadSummary(), loadAreas(), loadRecords()]);
   }
@@ -259,6 +1194,10 @@
   refresh().catch(e => {
     console.error(e);
     alert("加载失败：" + e.message);
+  });
+
+  document.getElementById("issueModal").addEventListener("click", function(e) {
+    if (e.target === this) closeIssueModal();
   });
 </script>
 </body>
