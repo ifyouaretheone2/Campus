@@ -356,8 +356,8 @@ public class CampusHygieneServer {
                                 }
                                 if (!afterImages.isEmpty()) {
                                     issue.afterImages = afterImages;
+                                    issue.status = "待验收";
                                 }
-                                issue.status = "待验收";
                                 sendJson(exchange, 200, "{\"message\":\"图片更新成功\"}");
                                 return;
                             }
