@@ -840,13 +840,16 @@
         <label>问题描述</label>
         <div>${issue.description}</div>
       </div>
+      <div class="form-group" style="background:#fffbeb;padding:10px;border-radius:8px;border:1px solid #fef3c7">
+        <span style="color:#92400e;font-size:13px">提示：上传整改后图片将自动进入"待验收"状态。整改前图片可随时补充。</span>
+      </div>
       <div class="form-group">
         <label>整改前图片（图片URL，多个用逗号分隔）</label>
         <textarea id="uploadBeforeImages" placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg">${issue.beforeImages || ''}</textarea>
       </div>
       <div class="form-group">
-        <label>整改后图片（图片URL，多个用逗号分隔）</label>
-        <textarea id="uploadAfterImages" placeholder="https://example.com/img1.jpg, https://example.com/img2.jpg">${issue.afterImages || ''}</textarea>
+        <label style="font-weight:600">整改后图片（必填，完成整改标志）</label>
+        <textarea id="uploadAfterImages" placeholder="上传整改后图片将进入验收环节。多个URL用逗号分隔。">${issue.afterImages || ''}</textarea>
       </div>
       <div class="row">
         <button onclick="submitImages(${id})">提交</button>
@@ -860,11 +863,21 @@
     const beforeImages = document.getElementById("uploadBeforeImages").value.trim();
     const afterImages = document.getElementById("uploadAfterImages").value.trim();
     
+    if (!afterImages && !beforeImages) {
+      alert("请至少填写一项图片信息");
+      return;
+    }
+    
     await request("/api/issues/update-images", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: encodeForm({ id, beforeImages, afterImages })
     });
+    
+    if (!afterImages) {
+      alert("整改前图片已更新。请上传整改后图片以进入验收环节。");
+    }
+    
     closeIssueModal();
     await loadIssues();
   }
